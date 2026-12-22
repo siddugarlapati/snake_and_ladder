@@ -21,3 +21,6 @@ __pycache__/
 .DS_Store
 Thumbs.db
 npm-debug.log*
+
+# Windows-generated global npm launchers
+%AppData%/npm/
