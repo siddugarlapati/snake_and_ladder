@@ -62,3 +62,13 @@ npm run build
 ## 📝 License
 
 MIT
+
+## Verification and Pages deployment
+
+- `npm ci` installs the lockfile dependencies.
+- `npm test` checks all twelve question grades, answer validation, saved-progress recovery, and finite board capacity.
+- `npm run build` creates the static `dist/` directory with relative asset paths, suitable for a GitHub Pages project subpath.
+
+To deploy, enable **GitHub Actions** as the source under repository Settings → Pages, then run the **Deploy Math City demo** workflow from the main branch. It tests, builds and publishes only the dist artifact. The workflow supplies the confirmed deployment URL after success. No live URL is claimed before deployment.
+
+This is a client-side educational demo. It does not require an account, API key, database, or external model provider; game progress stays in browser-local storage. The grade-specific question bank is illustrative, not a certified school curriculum.

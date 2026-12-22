@@ -19,6 +19,14 @@ export class MathEngine {
     return generators[grade] ? generators[grade]() : this.grade1();
   }
 
+  static isCorrect(question, raw) {
+    if (typeof raw !== 'string' || !raw.trim()) return false;
+    const value = Number(raw);
+    if (!Number.isFinite(value)) return false;
+    const tolerance = question.tolerance ?? 0;
+    return Math.abs(value - question.answer) <= tolerance;
+  }
+
   static grade1() {
     const a = Math.floor(Math.random() * 10) + 1;
     const b = Math.floor(Math.random() * 10) + 1;
@@ -95,7 +103,6 @@ export class MathEngine {
 
   static grade8() {
     const a = Math.floor(Math.random() * 5) + 2;
-    const exp = 2;
     return {
       question: `${a}² = ?`,
       answer: a * a,
@@ -108,10 +115,9 @@ export class MathEngine {
     const b = Math.floor(Math.random() * 10) + 1;
     const c = a * b;
     return {
-      question: `Factor: x² + ${a + b}x + ${c} = (x + ?)(x + ?)`,
-      answer: a,
-      type: 'input',
-      hint: `One factor is ${a}`
+      question: `Factor: x² + ${a + b}x + ${c} = (x + ${a})(x + ?)`,
+      answer: b,
+      type: 'input'
     };
   }
 
@@ -133,13 +139,13 @@ export class MathEngine {
     return {
       question: `sin(${angle}°) ≈ ? (round to 3 decimals)`,
       answer: answers[angle],
+      tolerance: 0.0005,
       type: 'input'
     };
   }
 
   static grade12() {
     const a = Math.floor(Math.random() * 5) + 1;
-    const exp = Math.floor(Math.random() * 3) + 2;
     return {
       question: `Derivative of ${a}x³ is ?x²`,
       answer: a * 3,

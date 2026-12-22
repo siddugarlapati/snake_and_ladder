@@ -4,101 +4,88 @@ import GameScene from './GameScene';
 import HomeScreen from './components/HomeScreen';
 import QuestionModal from './components/QuestionModal';
 import { MathEngine } from './MathEngine';
-import { storage } from './utils/storage';
+import { storage, CAPACITY } from './utils/storage';
 
 export default function App() {
-  const [gameState, setGameState] = useState('home'); // 'home', 'playing'
-  const [selectedGrade, setSelectedGrade] = useState(1);
-  const [score, setScore] = useState(0);
+  const [saved] = useState(() => storage.loadProgress());
+  const [gameState, setGameState] = useState('home');
+  const [selectedGrade, setSelectedGrade] = useState(saved?.grade ?? 1);
+  const [score, setScore] = useState(saved?.score ?? 0);
   const [currentQuestion, setCurrentQuestion] = useState(null);
-  const [showQuestion, setShowQuestion] = useState(false);
+  const [ready, setReady] = useState(false);
+  const [saveFailed, setSaveFailed] = useState(false);
   const gameRef = useRef(null);
   const sceneRef = useRef(null);
+  const timerRef = useRef(null);
+  const pending = useRef(false);
+  const cityRef = useRef(saved?.cityData ?? []);
 
   useEffect(() => {
-    // Load saved progress
-    const saved = storage.loadProgress();
-    if (saved) {
-      setSelectedGrade(saved.grade);
-      setScore(saved.score);
-    }
-  }, []);
-
-  useEffect(() => {
-    if (gameState === 'playing' && !gameRef.current) {
-      initGame();
-    }
-    
-    return () => {
-      if (gameRef.current) {
-        gameRef.current.destroy(true);
-        gameRef.current = null;
-      }
-    };
-  }, [gameState]);
-
-  const initGame = () => {
-    const config = {
+    if (gameState !== 'playing') return;
+    let active = true;
+    pending.current = false;
+    const game = new Phaser.Game({
       type: Phaser.AUTO,
       parent: 'game-container',
       width: 800,
       height: 600,
+      scale: { mode: Phaser.Scale.FIT, autoCenter: Phaser.Scale.CENTER_BOTH },
       backgroundColor: '#87CEEB',
       scene: GameScene,
-    };
-
-    gameRef.current = new Phaser.Game(config);
-    
-    gameRef.current.events.once('ready', () => {
-      sceneRef.current = gameRef.current.scene.getScene('GameScene');
-      
-      // Load saved city data
-      const saved = storage.loadProgress();
-      if (saved && saved.cityData) {
-        sceneRef.current.registry.set('cityData', saved.cityData);
+      callbacks: {
+        preBoot(instance) {
+          instance.registry.set('cityData', cityRef.current);
+          instance.registry.set('onCityReady', scene => {
+            if (!active) return;
+            sceneRef.current = scene;
+            setReady(true);
+            if (cityRef.current.length < CAPACITY) {
+              setCurrentQuestion(MathEngine.generateQuestion(selectedGrade));
+            }
+          });
+        }
       }
-      
-      // Show first question
-      setTimeout(() => askQuestion(), 500);
     });
-  };
-
-  const askQuestion = () => {
-    const question = MathEngine.generateQuestion(selectedGrade);
-    setCurrentQuestion(question);
-    setShowQuestion(true);
-  };
+    gameRef.current = game;
+    return () => {
+      active = false;
+      clearTimeout(timerRef.current);
+      pending.current = false;
+      sceneRef.current = null;
+      gameRef.current = null;
+      game.destroy(true);
+    };
+  }, [gameState, selectedGrade]);
 
   const handleAnswer = (isCorrect) => {
-    if (isCorrect) {
-      const newScore = score + 1;
-      setScore(newScore);
-      
-      // Add building to city
-      if (sceneRef.current) {
-        sceneRef.current.addBuilding();
-        
-        // Save progress
-        const cityData = sceneRef.current.registry.get('cityData') || [];
-        storage.saveProgress(selectedGrade, newScore, cityData);
-      }
+    if (!isCorrect || pending.current || !sceneRef.current || !currentQuestion) return;
+    pending.current = true;
+    if (!sceneRef.current.addBuilding()) {
+      setCurrentQuestion(null);
+      return;
     }
-    
-    setShowQuestion(false);
-    
-    // Ask next question after delay
-    setTimeout(() => askQuestion(), 1500);
+    const cityData = sceneRef.current.registry.get('cityData');
+    cityRef.current = cityData;
+    setScore(cityData.length);
+    setSaveFailed(!storage.saveProgress(selectedGrade, cityData.length, cityData));
+    setCurrentQuestion(null);
+    if (cityData.length < CAPACITY) {
+      timerRef.current = setTimeout(() => {
+        pending.current = false;
+        setCurrentQuestion(MathEngine.generateQuestion(selectedGrade));
+      }, 700);
+    }
   };
 
   const handleStartGame = () => {
+    setReady(false);
     setGameState('playing');
   };
 
   const handleBackHome = () => {
-    if (gameRef.current) {
-      gameRef.current.destroy(true);
-      gameRef.current = null;
-    }
+    clearTimeout(timerRef.current);
+    setReady(false);
+    setCurrentQuestion(null);
     setGameState('home');
   };
 
@@ -125,6 +112,9 @@ export default function App() {
           </div>
           
           <div id="game-container" style={styles.canvas}></div>
+          {!ready && <p role="status">Loading your city…</p>}
+          {saveFailed && <p role="status">Progress could not be saved on this device.</p>}
+          {score >= CAPACITY && <p role="status">Your city is complete!</p>}
           
           <div style={styles.encouragement}>
             {score === 0 && "Let's build your first building! 🏗️"}
@@ -135,10 +125,11 @@ export default function App() {
         </div>
       )}
 
-      {showQuestion && currentQuestion && (
+      {gameState === 'playing' && currentQuestion && (
         <QuestionModal
           question={currentQuestion}
           onAnswer={handleAnswer}
+          onBackHome={handleBackHome}
           score={score}
         />
       )}
@@ -180,6 +171,9 @@ const styles = {
   },
   canvas: {
     borderRadius: '12px',
+    width: '100%',
+    maxWidth: '800px',
+    aspectRatio: '4 / 3',
     overflow: 'hidden',
     boxShadow: '0 10px 40px rgba(0,0,0,0.3)',
   },

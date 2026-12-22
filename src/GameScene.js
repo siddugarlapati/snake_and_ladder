@@ -1,4 +1,5 @@
 import Phaser from 'phaser';
+import { normalizeProgress } from './utils/storage.js';
 
 export default class GameScene extends Phaser.Scene {
   constructor() {
@@ -25,12 +26,15 @@ export default class GameScene extends Phaser.Scene {
     this.drawGrid();
     
     // Restore saved buildings
-    const saved = this.registry.get('cityData');
+    this.buildings = [];
+    const saved = normalizeProgress({ cityData: this.registry.get('cityData') }).cityData;
     if (saved && saved.length > 0) {
       saved.forEach(building => {
         this.placeBuilding(building.x, building.y, building.type, false);
       });
     }
+    this.registry.set('cityData', this.buildings.map(({x,y,type}) => ({x,y,type})));
+    this.registry.get('onCityReady')?.(this);
   }
 
   createBuildingTextures() {
@@ -96,17 +100,16 @@ export default class GameScene extends Phaser.Scene {
     const types = ['house', 'tree', 'road', 'lake', 'school', 'park'];
     const type = Phaser.Utils.Array.GetRandom(types);
     
-    // Find empty spot
-    let x, y, attempts = 0;
-    do {
-      x = Phaser.Math.Between(0, this.cols - 1);
-      y = Phaser.Math.Between(0, this.rows - 1);
-      attempts++;
-    } while (this.isOccupied(x, y) && attempts < 100);
-    
-    if (attempts < 100) {
-      this.placeBuilding(x, y, type, true);
+    const empty = [];
+    for (let y=0; y<this.rows; y++) {
+      for (let x=0; x<this.cols; x++) {
+        if (!this.isOccupied(x,y)) empty.push({x,y});
+      }
     }
+    if (!empty.length) return false;
+    const {x,y} = Phaser.Utils.Array.GetRandom(empty);
+    this.placeBuilding(x, y, type, true);
+    return true;
   }
 
   placeBuilding(gridX, gridY, type, animate = true) {
