@@ -1,30 +1,26 @@
-import React, { useState } from 'react';
+import React, { useState, useRef } from 'react';
+import { MathEngine } from '../MathEngine.js';
 
-export default function QuestionModal({ question, onAnswer, score }) {
+export default function QuestionModal({ question, onAnswer, onBackHome, score }) {
   const [answer, setAnswer] = useState('');
   const [feedback, setFeedback] = useState('');
 
+  const submitted = useRef(false);
+
   const handleSubmit = (e) => {
     e.preventDefault();
-    const userAnswer = parseFloat(answer);
-    const isCorrect = Math.abs(userAnswer - question.answer) < 0.01;
-    
-    if (isCorrect) {
-      setFeedback('🎉 Correct! Building your city...');
-      setTimeout(() => {
-        onAnswer(true);
-        setAnswer('');
-        setFeedback('');
-      }, 1000);
+    if (submitted.current) return;
+    if (MathEngine.isCorrect(question, answer)) {
+      submitted.current = true;
+      onAnswer(true);
     } else {
       setFeedback('❌ Try again!');
-      setTimeout(() => setFeedback(''), 1500);
     }
   };
 
   return (
     <div style={styles.overlay}>
-      <div style={styles.modal}>
+      <div style={styles.modal} role="dialog" aria-modal="true" aria-label="Math Challenge">
         <div style={styles.header}>
           <h2 style={styles.title}>Math Challenge</h2>
           <div style={styles.score}>Score: {score}</div>
@@ -39,7 +35,9 @@ export default function QuestionModal({ question, onAnswer, score }) {
             type="number"
             step="any"
             value={answer}
-            onChange={(e) => setAnswer(e.target.value)}
+            onChange={(e) => { setAnswer(e.target.value); setFeedback(''); }}
+            aria-label="Your answer"
+            required
             placeholder="Your answer"
             style={styles.input}
             autoFocus
@@ -49,8 +47,10 @@ export default function QuestionModal({ question, onAnswer, score }) {
           </button>
         </form>
 
+        <button type="button" onClick={onBackHome}>Return home</button>
+
         {feedback && (
-          <div style={{
+          <div role="status" style={{
             ...styles.feedback,
             background: feedback.includes('Correct') ? '#4ade80' : '#f87171'
           }}>

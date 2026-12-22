@@ -8,8 +8,8 @@ export default function HomeScreen({ onStartGame, onSelectGrade, selectedGrade }
         <p style={styles.subtitle}>Build your dream city by solving math problems!</p>
         
         <div style={styles.gradeSelector}>
-          <label style={styles.label}>Select Your Grade:</label>
-          <select 
+          <label htmlFor="grade" style={styles.label}>Select Your Grade:</label>
+          <select id="grade"
             value={selectedGrade} 
             onChange={(e) => onSelectGrade(Number(e.target.value))}
             style={styles.select}
